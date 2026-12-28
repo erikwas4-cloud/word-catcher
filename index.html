@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Word Catcher</title>
+<meta name="theme-color" content="#a9cdbb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Words">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="home">
+  <h1 class="sr">Word Catcher</h1>
+  <a class="door ko" href="#ko"><span class="big" lang="ko">한국어</span><span>Korean</span><span class="count" id="count-ko"></span></a>
+  <a class="door ja" href="#ja"><span class="big" lang="ja">日本語</span><span>Japanese</span><span class="count" id="count-ja"></span></a>
+  <button class="account" data-open="settings">Settings</button>
+</main>
+
+<main id="list" hidden>
+  <header>
+    <a class="quiet" href="#">Back</a>
+    <h1 id="title"></h1>
+    <a class="quiet" id="switch"></a>
+  </header>
+  <form id="add" autocomplete="off">
+    <label class="sr" for="word">New word</label>
+    <input id="word" name="word" maxlength="100" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <div class="extras">
+      <input name="meaning" maxlength="200" placeholder="Meaning (optional)" aria-label="Meaning" enterkeyhint="done">
+      <input name="source" maxlength="100" placeholder="Where from?" aria-label="Where from" enterkeyhint="done">
+    </div>
+    <button class="primary">Save word</button>
+  </form>
+  <section id="nudge" hidden>
+    <p></p>
+    <button class="primary" id="tidy">Suggest groups</button>
+    <button class="quiet" id="later">Later</button>
+  </section>
+  <div id="browse">
+    <input id="search" type="search" placeholder="Search" aria-label="Search words">
+    <div id="chips" role="group" aria-label="Filter by group"></div>
+  </div>
+  <ul id="words"></ul>
+  <p id="empty" hidden></p>
+</main>
+
+<dialog id="edit" aria-labelledby="edit-h">
+  <form method="dialog" autocomplete="off">
+    <h2 id="edit-h">Edit word</h2>
+    <label>Word<input name="word" maxlength="100" required></label>
+    <label>Reading<input name="reading" maxlength="200"></label>
+    <label>Meaning<input name="meaning" maxlength="200"></label>
+    <label>Where from<input name="source" maxlength="100"></label>
+    <label>Group<input name="grp" maxlength="40" list="groups" placeholder="Unsorted"></label>
+    <div class="row"><button class="primary" value="save">Save</button><button value="cancel" formnovalidate>Cancel</button><button class="danger" value="delete" formnovalidate>Delete</button></div>
+  </form>
+</dialog>
+
+<dialog id="review" aria-labelledby="review-h">
+  <form method="dialog" autocomplete="off">
+    <h2 id="review-h">Suggested groups</h2>
+    <p>Change any group, or untick a word to leave it unsorted. AI can get readings and meanings wrong.</p>
+    <ul id="suggestions"></ul>
+    <div class="row sticky"><button class="primary" value="save">Apply</button><button value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-h">
+  <h2 id="settings-h">Settings</h2>
+  <form id="signin">
+    <p>Sign in with your My Workspace account to sync your devices and get group suggestions. Everything else works without it.</p>
+    <label>Email<input name="email" type="email" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="error" role="alert"></p>
+    <button class="primary">Sign in</button>
+  </form>
+  <div id="signedin">
+    <p id="who"></p>
+    <p id="sync-state" role="status"></p>
+    <div class="row"><button id="sync-now">Sync now</button><button id="signout">Sign out</button></div>
+  </div>
+  <h3>Backup</h3>
+  <div class="row"><button id="export">Save backup file</button><button id="import">Load backup file</button></div>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<datalist id="groups"></datalist>
+<div id="toast" role="status"></div>
+</body>
+</html>
