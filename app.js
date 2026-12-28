@@ -1,10 +1,11 @@
 import * as store from './store.js'
 import * as cloud from './cloud.js'
+import { t, unsortedText } from './text.js'
 
 const $ = (sel) => document.querySelector(sel)
 const LANGS = {
   ko: { name: 'Korean', other: 'ja', placeholder: '단어' },
-  ja: { name: 'Japanese', other: 'ko', placeholder: '言葉' },
+  ja: { name: 'Japanese', other: 'ko', placeholder: '単語' },
 }
 const NUDGE_AT = 20 // unsorted words before the app mentions sorting
 const BATCH = 30 // most words sent to the AI per tap
@@ -41,24 +42,23 @@ function route() {
   $('#home').hidden = !!lang
   $('#list').hidden = !lang
   document.documentElement.className = lang ? `lang-${lang}` : ''
+  document.documentElement.lang = lang ?? 'en' // picks the right Korean or Japanese font
+  document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = t(n.dataset.t, lang) })
+  document.querySelectorAll('[data-tp]').forEach((n) => { n.placeholder = n.ariaLabel = t(n.dataset.tp, lang) })
   if (lang) {
-    const { name, other, placeholder } = LANGS[lang]
-    $('#title').textContent = name
-    $('#switch').textContent = LANGS[other].name
+    const { other, placeholder } = LANGS[lang]
+    $('#switch').ariaLabel = LANGS[other].name
+    $('#switch img').src = `flag-${other}.svg`
     $('#switch').href = `#${other}`
     $('#word').lang = lang
     $('#word').placeholder = placeholder
-    $('#edit [name=word]').lang = $('#edit [name=reading]').lang = lang
+    $('#edit [name=word]').lang = lang
     $('#word').focus()
   }
   render()
 }
 
 function render() {
-  for (const l of ['ko', 'ja']) {
-    const n = store.inLang(l).length
-    $(`#count-${l}`).textContent = n ? plural(n) : ''
-  }
   if (!lang) return
   const words = store.inLang(lang)
   const unsorted = words.filter((w) => !w.grp)
@@ -74,8 +74,8 @@ function render() {
   }
   $('#browse').hidden = !words.length
   $('#chips').replaceChildren(
-    chip('all', `All ${words.length}`),
-    ...(unsorted.length ? [chip('unsorted', `Unsorted ${unsorted.length}`)] : []),
+    chip('all', `${t('all', lang)} ${words.length}`),
+    ...(unsorted.length ? [chip('unsorted', `${t('unsorted', lang)} ${unsorted.length}`)] : []),
     ...groups.map((g) => chip(`g:${g}`, `${g} ${words.filter((w) => w.grp === g).length}`)),
   )
 
@@ -83,27 +83,88 @@ function render() {
   const snoozed = Number(localStorage.getItem(`word-catcher:later-${lang}`)) || 0
   $('#nudge').hidden = !(unsorted.length && (filter === 'unsorted' || unsorted.length >= Math.max(NUDGE_AT, snoozed)))
   $('#later').hidden = filter === 'unsorted'
-  $('#nudge p').textContent = unsorted.length > BATCH
-    ? `${plural(unsorted.length)} unsorted. AI can suggest groups for ${BATCH} at a time.`
-    : `${plural(unsorted.length)} unsorted. AI can suggest groups.`
+  $('#nudge p').textContent = unsortedText(unsorted.length, lang)
   $('#tidy').disabled = busy || !navigator.onLine
-  $('#tidy').textContent = busy ? 'Thinking…' : navigator.onLine ? 'Suggest groups' : 'Needs internet'
+  $('#tidy').textContent = t(busy ? 'thinking' : navigator.onLine ? 'suggest' : 'needsNet', lang)
 
   const q = store.clean($('#search').value).toLowerCase()
   const shown = words.filter((w) =>
     (filter === 'all' || (filter === 'unsorted' ? !w.grp : w.grp === filter.slice(2))) &&
-    (!q || [w.word, w.reading, w.meaning, w.source, w.grp].some((s) => s.toLowerCase().includes(q))))
+    (!q || [w.word, w.reading, w.meaning, w.grp].some((s) => s.toLowerCase().includes(q))))
   $('#words').replaceChildren(...shown.map((w) => {
     const top = el('span', {}, el('span', { className: 'w', lang: w.lang, textContent: w.word }))
-    if (w.reading) top.append(el('span', { className: 'r', lang: w.lang, textContent: w.reading }))
-    const b = el('button', { type: 'button', onclick: () => openEdit(w.id) }, top,
+    if (w.reading) top.append(el('span', { className: 'r', textContent: w.reading }))
+    const b = el('button', { type: 'button', className: 'item' }, top,
       el('span', { className: 'g', textContent: w.grp }))
     if (w.meaning) b.append(el('span', { className: 'm', textContent: w.meaning }))
-    if (w.source) b.append(el('span', { className: 's', textContent: w.source }))
-    return el('li', {}, b)
+    return swipeRow(b, w.id)
   }))
   $('#empty').hidden = shown.length > 0
-  $('#empty').textContent = words.length ? 'No words match.' : 'Words you save show up here.'
+  $('#empty').textContent = t(words.length ? 'noMatch' : 'empty', lang)
+}
+
+// ---------- swipe left to delete ----------
+const REVEAL = 104 // px of red button shown when a row rests open
+let closeOpenRow = null
+
+function remove(id) {
+  store.update(id, { deleted: true })
+  toast(t('deleted', lang), t('undo', lang), () => store.update(id, { deleted: false }))
+}
+function swipeRow(row, id) {
+  const li = el('li', {}, el('button', { type: 'button', className: 'del', onclick: () => remove(id) },
+    el('span', { textContent: t('delete', lang) })), row)
+  let start = null
+  let base = 0
+  let x = 0
+  let moved = false
+  const place = (to) => {
+    x = to
+    row.style.transform = to ? `translateX(${to}px)` : ''
+    li.classList.toggle('open', to < 0)
+  }
+  const close = () => place(0)
+  row.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button) return
+    if (closeOpenRow && closeOpenRow !== close) closeOpenRow()
+    closeOpenRow = close
+    start = { x: e.clientX, y: e.clientY }
+    base = x
+    moved = false
+  }
+  row.onpointermove = (e) => {
+    if (!start) return
+    const dx = e.clientX - start.x
+    if (!moved) {
+      // Mostly vertical means scrolling, not swiping.
+      if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(e.clientY - start.y)) return
+      moved = true
+      row.setPointerCapture(e.pointerId)
+      row.style.transition = 'none'
+    }
+    place(Math.min(0, base + dx))
+  }
+  row.onpointerup = () => {
+    if (!start) return
+    start = null
+    row.style.transition = ''
+    if (!moved) return
+    setTimeout(() => { moved = false })
+    if (x < -li.offsetWidth * 0.6) remove(id)
+    else place(x < -REVEAL / 2 ? -REVEAL : 0)
+  }
+  row.onpointercancel = () => {
+    start = null
+    moved = false
+    row.style.transition = ''
+    place(base)
+  }
+  row.onclick = () => {
+    if (moved) return
+    if (x) return close()
+    openEdit(id)
+  }
+  return li
 }
 
 // ---------- adding ----------
@@ -114,22 +175,22 @@ $('#add').addEventListener('submit', (e) => {
   const word = store.clean(data.word)
   if (!word) return $('#word').focus()
   const twin = store.findDuplicate(lang, word)
-  if (twin) return toast('You already have this word.', 'Open it', () => openEdit(twin.id))
+  if (twin) return toast(t('have', lang), t('open', lang), () => openEdit(twin.id))
   let entry
   try {
     entry = store.add(lang, data)
   } catch {
-    return toast('Could not save: this device is out of storage.')
+    return toast(t('full', lang))
   }
   form.reset()
   $('#word').focus()
   const looksLike = /\p{Script=Hangul}/u.test(word) ? 'ko' : /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(word) ? 'ja' : lang
   if (looksLike !== lang) {
-    toast(`Saved, but it looks ${LANGS[looksLike].name}.`, `Move to ${LANGS[looksLike].name}`, () => {
+    toast(t('looksOther', lang), t('move', lang), () => {
       if (store.findDuplicate(looksLike, word)) store.update(entry.id, { deleted: true })
       else store.update(entry.id, { lang: looksLike })
     })
-  } else toast('Saved')
+  } else toast(t('saved', lang))
 })
 // Enter while choosing kanji or finishing a syllable must not save a half-typed word.
 document.addEventListener('keydown', (e) => {
@@ -143,17 +204,15 @@ function openEdit(id) {
   if (!w) return
   editing = id
   const f = $('#edit form').elements
-  for (const name of ['word', 'reading', 'meaning', 'source', 'grp']) f[name].value = w[name]
+  for (const name of ['word', 'reading', 'meaning', 'grp']) f[name].value = w[name]
   $('#edit').returnValue = ''
   $('#edit').showModal()
 }
 $('#edit').addEventListener('close', () => {
   const how = $('#edit').returnValue
   const id = editing
-  if (how === 'delete') {
-    store.update(id, { deleted: true })
-    toast('Deleted', 'Undo', () => store.update(id, { deleted: false }))
-  } else if (how === 'save') {
+  if (how === 'delete') remove(id)
+  else if (how === 'save') {
     const values = Object.fromEntries([...new FormData($('#edit form'))].map(([k, v]) => [k, store.clean(v)]))
     if (values.word) store.update(id, values)
   }
@@ -177,7 +236,7 @@ $('#tidy').onclick = async () => {
     if (!suggested.length) throw new Error('no suggestions came back')
     if (lang === from) openReview()
   } catch (e) {
-    toast(cloud.session() ? `Could not get suggestions: ${e.message}` : 'Please sign in again in Settings.')
+    toast(cloud.session() ? `${t('noSuggest', lang)}: ${e.message}` : t('signInAgain', lang))
   } finally {
     busy = false
     render()
@@ -193,7 +252,7 @@ function openReview() {
     group.setAttribute('aria-label', `Group for ${w.word}`)
     return el('li', {}, tick, el('div', {},
       el('b', { lang: w.lang, textContent: w.word }),
-      el('small', { lang: w.lang, textContent: w.reading || s.reading }),
+      el('small', { textContent: w.reading || s.reading }),
       el('small', { textContent: w.meaning || s.meaning })), group)
   }))
   $('#review').returnValue = ''
@@ -212,7 +271,7 @@ $('#review').addEventListener('close', () => {
   })
   if (!changes.size) return
   store.updateMany(changes)
-  toast(`Sorted ${plural(changes.size)}`)
+  toast(`${t('sorted', lang)}: ${changes.size}`)
 })
 
 // ---------- settings, sync, backup ----------

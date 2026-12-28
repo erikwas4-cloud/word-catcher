@@ -41,11 +41,11 @@ export const groupsIn = (lang) =>
 export const clean = (s) => String(s ?? '').normalize('NFC').trim()
 export const findDuplicate = (lang, word) => inLang(lang).find((w) => w.word === clean(word))
 
-export function add(lang, { word, meaning = '', source = '' }) {
+export function add(lang, { word, meaning = '', reading = '' }) {
   const now = Date.now()
   const entry = {
-    id: crypto.randomUUID(), lang, word: clean(word), reading: '', meaning: clean(meaning),
-    source: clean(source), grp: '', created_at: now, updated_at: now, deleted: false, dirty: true,
+    id: crypto.randomUUID(), lang, word: clean(word), reading: clean(reading), meaning: clean(meaning),
+    source: '', grp: '', created_at: now, updated_at: now, deleted: false, dirty: true,
   }
   commit([...words, entry])
   return entry

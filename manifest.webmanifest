@@ -2,7 +2,7 @@
   "name": "Word Catcher", "short_name": "Words",
   "description": "Save Korean and Japanese words as you find them.",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#a9cdbb", "theme_color": "#a9cdbb",
+  "background_color": "#04140e", "theme_color": "#04140e",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
