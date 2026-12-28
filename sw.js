@@ -1,5 +1,5 @@
 // Raise this number whenever a file changes, so devices pick up the new version.
-const CACHE = 'word-catcher-v3'
+const CACHE = 'word-catcher-v4'
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'cloud.js', 'config.js', 'text.js', 'flag-ko.svg', 'flag-ja.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 
 self.addEventListener('install', (e) => {
